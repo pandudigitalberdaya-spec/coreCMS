@@ -1,0 +1,48 @@
+name: Build CoreCMS Release ZIP
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Tag rilis (contoh: v1.0.0)"
+        required: true
+        default: "v1.0.0"
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repositori
+        uses: actions/checkout@v4
+
+      - name: Tentukan tag rilis
+        id: meta
+        run: |
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            TAG="${{ inputs.release_tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Jalankan build-corecms.sh
+        env:
+          PKG_DIR: ${{ runner.temp }}/corecms-release
+          OUT_ZIP: ${{ runner.temp }}/dist/corecms-${{ steps.meta.outputs.tag }}-tole-subarkah.zip
+        run: |
+          chmod +x scripts/build-corecms.sh
+          ./scripts/build-corecms.sh
+          sha256sum -c "${OUT_ZIP}.sha256"
+          ls -lh "${OUT_ZIP}" "${OUT_ZIP}.sha256"
+
+      - name: Unggah Artifact ZIP & SHA-256
+        uses: actions/upload-artifact@v4
+        with:
+          name: corecms-release-${{ steps.meta.outputs.tag }}
+          path: |
+            ${{ runner.temp }}/dist/*.zip
+            ${{ runner.temp }}/dist/*.sha256
+          retention-days: 30
